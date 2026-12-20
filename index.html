@@ -1,5 +1,706 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}</style><main><h1>自衛官 年休管理 <small class="muted">Ver.7</small></h1><section><div class="muted">現在の年休残数</div><div id="balance"></div><p id="status" role="status"></p></section><section id="initial"><h2>初期残数</h2><div class="row"><label>日<input id="d" type="number" min="0" step="1" value="30"></label><label>時間<input id="h" type="number" min="0" step="1" value="0"></label><label>分<input id="m" type="number" min="0" max="59" step="1" value="0"></label></div><button id="init">初期残数を設定</button></section><section><h2>年休取得登録</h2><label for="date">実際に休んだ日</label><input id="date" type="date" required><label for="kind">取得区分</label><select id="kind"><option value="465">1日休（7時間45分）</option><option value="225">午前休（3時間45分）</option><option value="240">午後休（4時間）</option><option value="custom">時間休</option></select><div class="row" id="custom" hidden style="display:none"><label>時間<input id="uh" type="number" min="0" max="7" value="2"></label><label>分<input id="um" type="number" min="0" max="59" value="0"></label></div><label for="reason">取得理由（任意）</label><textarea id="reason" placeholder="私用、通院など" rows="2"></textarea><p id="preview"></p><button id="add">取得登録</button></section><section><h2>月次付与</h2><button id="grant">＋2日を付与（手動）</button></section><section><h2>取得・付与履歴</h2><div id="history"></div></section><section><h2>データのバックアップ</h2><button id="export">バックアップを保存</button><label>バックアップから復元<input id="import" type="file" accept=".json,application/json"></label><p class="muted">端末・ブラウザごとの保存です。閲覧データの削除やファイルの移動などで消える場合があります。定期的にバックアップしてください。</p></section><p class="muted">非公式の個人用管理ツールです。防衛省・自衛隊の公式アプリではありません。付与・取得条件は所属先の規則を確認してください。</p><footer><p>広告</p><div id="ad-area" style="min-height:60px"><p class="muted">広告配信準備中</p></div><p><a href="privacy.html">プライバシーポリシー</a></p></footer></main><script>
-const $=id=>document.getElementById(id),key='nenkyu-v3',today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),fmt=n=>Math.floor(n/465)+'日 '+Math.floor(n%465/60)+'時間 '+n%465%60+'分';let state={balance:null,records:[]},available=true;function valid(s){return s&& (s.balance===null||Number.isSafeInteger(s.balance)&&s.balance>=0)&&Array.isArray(s.records)&&s.records.every(r=>r&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&typeof r.kind==='string'&&typeof r.reason==='string'&&typeof r.registered==='string'&&Number.isSafeInteger(r.amount)&&r.amount>0)}try{let raw=localStorage.getItem(key);if(raw){let s=JSON.parse(raw);if(!valid(s))throw Error();state=s}localStorage.setItem(key,JSON.stringify(state))}catch(e){available=false;$('status').textContent='保存領域を利用できません。別のブラウザで開いてください。'}function commit(s){try{localStorage.setItem(key,JSON.stringify(s));state=s;render();return true}catch(e){$('status').textContent='保存に失敗しました。変更は登録されていません。';return false}}function integer(id){let el=$(id);return el.value!==''&&el.checkValidity()&&Number.isSafeInteger(Number(el.value))?Number(el.value):NaN}function amount(){return $('kind').value==='custom'?integer('uh')*60+integer('um'):Number($('kind').value)}function render(){$('balance').textContent=state.balance===null?'未設定':fmt(state.balance);$('initial').hidden=state.balance!==null;$('custom').style.display=$('kind').value==='custom'?'flex':'none';let a=amount(),ok=Number.isSafeInteger(a)&&a>0&&a<=465;$('preview').textContent=ok?'今回の取得：'+fmt(a)+(state.balance!==null&&state.balance>=a?' ／ 取得後：'+fmt(state.balance-a):''):'取得時間を確認してください';$('add').disabled=!available||!ok||state.balance===null||state.balance<a||!$('date').value||!$('date').checkValidity();$('grant').disabled=!available||state.balance===null;$('init').disabled=!available;let list=$('history');list.replaceChildren();if(!state.records.length)list.textContent='まだ履歴はありません';for(let r of [...state.records].sort((a,b)=>b.date.localeCompare(a.date)||b.registered.localeCompare(a.registered))){let el=document.createElement('article');let title=document.createElement('strong');title.textContent=(r.kind==='月次付与'?'付与日：':'取得日：')+r.date.replace(/-/g,'/');el.append(title,document.createTextNode('\n'+r.kind+'　'+(r.kind==='月次付与'?'+':'−')+fmt(r.amount)+'\n理由：'+(r.reason||'未記入')+'\n登録日：'+r.registered));list.append(el)}}$('date').value=today();$('date').max=today();$('init').onclick=()=>{let n=integer('d')*465+integer('h')*60+integer('m');if(state.balance===null&&Number.isSafeInteger(n)&&n>=0)commit({...state,balance:n});else alert('初期残数を確認してください')};$('add').onclick=()=>{let a=amount();if($('add').disabled)return;let kind=$('kind').value==='custom'?'時間休':$('kind').selectedOptions[0].text.split('（')[0];if(commit({balance:state.balance-a,records:[{date:$('date').value,registered:today(),kind,amount:a,reason:$('reason').value.trim()},...state.records]}))$('reason').value=''};$('grant').onclick=()=>{if(!confirm('年休を2日付与しますか？'))return;commit({balance:state.balance+930,records:[{date:today(),registered:today(),kind:'月次付与',amount:930,reason:'定期付与'},...state.records]})};for(let id of ['kind','uh','um','date'])$(id).addEventListener('input',render);$('export').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='nenkyu-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('import').onchange=async()=>{try{let s=JSON.parse(await $('import').files[0].text());if(!valid(s))throw Error();if(confirm('現在のデータをバックアップの内容で置き換えますか？'))commit(s)}catch(e){alert('バックアップを読み込めませんでした')}finally{$('import').value=''}};render();if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("./sw.js").catch(console.error);</script><script>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r1"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
+/* Ver.7 private review: keep existing form order and control names. */
+:root{color-scheme:light}
+body{line-height:1.55;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",system-ui,sans-serif}
+main{padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+section{margin:12px 0}
+h1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.3;font-size:22px;margin:10px 0}
+.badge{font-size:12px;font-weight:600;letter-spacing:.02em;color:#75500e;background:#fff3ce;border:1px solid #ead8a4;border-radius:6px;padding:4px 8px}
+p{margin:7px 0}h2{margin-bottom:5px}h2 small{float:right;line-height:26px}
+label{font-size:14px;color:#2f5445}input,select,textarea{font-size:16px;display:block;min-width:0;max-width:100%;margin-top:3px;color:#19332a}
+input[type=date]{min-height:47px}input[type=file]{font-size:14px;padding:10px}
+button{font-weight:600;min-height:46px;white-space:normal}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #197d7c;outline-offset:3px}
+.secondary{color:#176746;background:#edf6f0;border:1px solid #bddac9}
+.muted{line-height:1.6}
+#balance{font-size:clamp(23px,7.4vw,31px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#status{white-space:pre-line;overflow-wrap:anywhere;font-size:14px;border-radius:10px;padding:10px 12px;background:#16583e;color:#fff;box-shadow:0 2px 8px #16392a20}
+#status:empty{display:none}#status.error{background:#802d21}
+summary{font-size:14px;font-weight:600;color:#176746;cursor:pointer;padding:5px 0}
+details{border-top:1px solid #e2eee6;padding-top:7px;margin-top:8px}
+ol{font-size:14px;padding-left:1.5em;margin:6px 0 0}li{margin:5px 0}
+#preview{white-space:pre-line;font-size:14px;color:#176746}
+#history{font-size:14px;line-height:1.65}
+#history article:last-child{padding-bottom:0}
+[hidden]{display:none!important}
+@media(max-width:360px){main{padding:12px}section{padding:14px}h1{font-size:20px}}
+
+#history-title:focus{outline:none}
+.history-buttons{display:flex;gap:9px;padding-top:7px}
+.history-buttons button{min-height:44px;max-width:156px;font-size:14px;margin-top:4px}
+.danger{color:#8c292b;background:#fff6f6;border:1px solid #e9c2c3}
+#history-submit.danger{color:#fff;background:#922e32;border:1px solid #922e32}
+#history-dialog{max-height:min(90dvh,760px);width:calc(100% - 28px);max-width:480px;overflow:hidden;border:1px solid #dce5df;border-radius:16px;padding:0;color:#19332a;background:#fff;box-shadow:0 16px 58px #142a2355}
+#history-dialog::backdrop{background:#12231c88}
+#history-dialog h2{margin:0 0 9px;font-size:19px;line-height:1.4}
+#history-fields{margin:0;padding:0;border:0;min-width:0}
+.history-target{font-size:14px;background:#f2f6f3;border-radius:9px;padding:9px 12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.history-impact{padding-top:4px;white-space:pre-line;font-size:14px;font-weight:600}
+.history-warning{color:#862721;font-size:14px;margin:8px 0 0;overflow-wrap:anywhere}
+.history-warning:empty{display:none}
+.dialog-actions button{margin-top:8px;font-size:14px}
+
+#history-form{max-height:inherit;display:flex;flex-direction:column;margin:0}
+.dialog-content{padding:18px 20px 5px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.dialog-footer{padding:5px 20px 15px;flex:none;border-top:1px solid #edf2ee}
+.history-target{max-height:6em;overflow:auto}
+.history-impact{overflow-wrap:anywhere}
+@media(max-width:360px){.dialog-content{padding:14px 14px 5px}.dialog-footer{padding:5px 14px 13px}}
+
+.legacy-panel{border-color:#dab761;background:#fffbeb;color:#32260d}
+.legacy-panel details{border-top:1px solid #e6d095}.legacy-panel summary{color:#5d4411}
+.legacy-panel p,.legacy-panel li,#legacy-backups li{overflow-wrap:anywhere}
+.legacy-panel ul,#legacy-backups ul{font-size:14px;padding-left:1.4em}
+#legacy-feedback:empty{display:none}#legacy-archive details{border-top:none}
+#legacy-backups>div{padding:10px 0;border-bottom:1px solid #d7e7dd}
+</style>
+<main><h1>自衛官 年休管理 <small class="badge">Ver.7</small></h1><p class="muted">取得・付与履歴を1件ずつ編集・確認して削除できます。</p><noscript>JavaScript が動くブラウザでファイルを開いてください。</noscript><p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+<section><div class="muted">現在の年休残数</div><div id="balance"></div></section>
+<section id="legacy-panel" class="legacy-panel" hidden>
+<h2 id="legacy-title">旧版で保存された変更があります</h2>
+<p id="legacy-feedback" aria-live="polite"></p>
+<p id="legacy-message"></p>
+<div id="legacy-variants"></div>
+<p id="legacy-recovery" class="muted">両方のバックアップを比較できます。必要なら正しい内容のJSONを「バックアップから復元」で選び直してください。</p>
+<button id="legacy-keep" type="button" class="secondary">旧版の変更は取り込まず、新版を使う</button>
+</section>
+<section id="legacy-archive" hidden>
+<details><summary>確認済みの旧版データ・比較用バックアップ</summary><div id="legacy-backups"></div></details>
+</section><section id="initial"><h2>初期残数</h2><div class="row"><label>日<input id="d" type="number" min="0" step="1" value="30"></label><label>時間<input id="h" type="number" min="0" step="1" value="0"></label><label>分<input id="m" type="number" min="0" max="59" step="1" value="0"></label></div><button id="init" disabled>初期残数を設定</button></section>
+<section><h2>年休取得登録</h2><label for="date">実際に休んだ日</label><input id="date" type="date" required><label for="kind">取得区分</label><select id="kind"><option value="465">1日休（7時間45分）</option><option value="225">午前休（3時間45分）</option><option value="240">午後休（4時間）</option><option value="custom">時間休</option></select><div class="row" id="custom" hidden style="display:none"><label>時間<input id="uh" type="number" min="0" max="7" value="2"></label><label>分<input id="um" type="number" min="0" max="59" value="0"></label></div><label for="reason">取得理由（任意）</label><textarea id="reason" placeholder="私用、通院など" rows="2"></textarea><p id="preview"></p><button id="add" disabled>取得登録</button></section>
+<section><h2>月次付与</h2><p class="muted">確定のたびに2日を追加。自動付与はありません。</p><button id="grant" disabled>＋2日を付与（手動）</button></section>
+<section><h2 id="history-title" tabindex="-1">取得・付与履歴 <small id="count" class="muted"></small></h2><p class="muted">各履歴を1件ずつ編集・削除できます。</p><div id="history"></div></section>
+<section><h2>データのバックアップ</h2><p class="muted">保存先は端末・ブラウザごとです。ホーム画面版とSafariで記録が別になる場合もあります。</p><button id="export" disabled class="secondary">バックアップを保存</button><label>バックアップから復元<input id="import" disabled type="file" accept=".json,application/json"></label><p class="muted">端末・ブラウザごとの保存です。閲覧データの削除やファイルの移動などで消える場合があります。定期的にバックアップしてください。</p></section><p class="muted">非公式の個人用管理ツールです。防衛省・自衛隊の公式アプリではありません。付与・取得条件は所属先の規則を確認してください。</p>
+<footer><p>広告</p><div id="ad-area" style="min-height:60px"><p class="muted">広告配信準備中</p></div><p><a href="privacy.html">プライバシーポリシー</a></p></footer></main>
+<dialog id="history-dialog" aria-labelledby="history-dialog-title" aria-describedby="history-target">
+  <form id="history-form" novalidate>
+    <div class="dialog-content">
+    <h2 id="history-dialog-title"></h2>
+    <div id="history-target" class="history-target"></div>
+    <fieldset id="history-fields" hidden>
+      <label for="history-date">日付</label><input id="history-date" type="date" required>
+      <div id="history-time">
+        <label for="history-kind">取得時間</label>
+        <select id="history-kind">
+          <option value="keep">現在の取得時間を維持</option>
+          <option value="day">1日休（7時間45分）</option>
+          <option value="am">午前休（3時間45分）</option>
+          <option value="pm">午後休（4時間）</option>
+          <option value="custom">時間休を入力</option>
+        </select>
+        <div class="row" id="history-minutes" hidden>
+          <label>時間<input id="history-hour" type="number" inputmode="numeric" min="0" max="7" step="1"></label>
+          <label>分<input id="history-minute" type="number" inputmode="numeric" min="0" max="59" step="1"></label>
+        </div>
+      </div>
+      <p id="history-grant-rule" class="muted" hidden>この付与の時間は変えず、日付と理由を編集できます。</p>
+      <label for="history-reason">理由（任意）</label><textarea id="history-reason" rows="2"></textarea>
+    </fieldset>
+    </div>
+    <div class="dialog-footer">
+    <p id="history-impact" class="history-impact"></p>
+    <p id="history-warning" role="status" aria-live="polite" class="history-warning"></p>
+    <div class="row dialog-actions">
+      <button id="history-cancel" class="secondary" type="button">キャンセル</button>
+      <button id="history-submit" type="submit">保存する</button>
+    </div>
+    </div>
+  </form>
+</dialog>
+<script>
+'use strict';
+(() => {
+  // Ver.7 update. First open reads the old source; it never mutates the old key.
+  const DB = 'nenkyu-v7-history-storage-r1';
+  const STORE = 'leave';
+  const CURRENT = 'current';
+  const SCHEMA = 2;
+  const DAY = 465;
+  const $ = id => document.getElementById(id);
+  const root = document.querySelector('main');
+  const empty = () => ({balance:null,records:[]});
+  const blank = () => ({schema:SCHEMA,changeId:null,data:empty(),ids:[]});
+  const tokyoDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
+  const today = () => tokyoDate.format(new Date());
+  const fmt = n => Math.floor(n / DAY)+'日 '+Math.floor(n % DAY / 60)+'時間 '+n % DAY % 60+'分';
+  const summary = s => (s.balance === null ? '未設定' : fmt(s.balance))+'・履歴'+s.records.length+'件';
+  const valid = s => !!s && (s.balance === null || Number.isSafeInteger(s.balance) && s.balance >= 0) &&
+    Array.isArray(s.records) && s.records.every(r => r && typeof r.date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(r.date) && typeof r.kind === 'string' &&
+      typeof r.reason === 'string' && typeof r.registered === 'string' &&
+      Number.isSafeInteger(r.amount) && r.amount > 0);
+  const validIds = (ids,data) => Array.isArray(ids) && ids.length===data.records.length &&
+    ids.every(id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id)) && new Set(ids).size===ids.length;
+  const saved = x => x && x.schema === SCHEMA && typeof x.changeId === 'string' &&
+    /^[0-9a-f]{32}$/.test(x.changeId) && valid(x.data) && validIds(x.ids,x.data);
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  let snapshot = blank(), loaded = false, loadFailed = false, busy = false, refreshId = 0, channel;
+  class Stop extends Error {}
+  function notice(text, error = false, anchor='balance') {
+    if ($(anchor).nextElementSibling !== $('status')) $(anchor).after($('status'));
+    $('status').textContent = text;
+    $('status').classList.toggle('error',error);
+  }
+
+  function connect() {
+    return new Promise((resolve,reject)=>{
+      let ended = false, req, timer;
+      function fail(err) {
+        if (ended) return;
+        ended = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+      try {
+        req = indexedDB.open(DB,1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onerror = () => fail(req.error);
+        req.onblocked = () => fail(new Stop('別のタブで保存先が開いたままです。アプリの全タブを閉じて開き直してください。'));
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => db.close();
+          if (ended) { db.close(); return; }
+          ended = true;
+          clearTimeout(timer);
+          resolve(db);
+        };
+        timer = setTimeout(() => fail(new Stop('保存先を開けませんでした。アプリを開き直してください。')),8000);
+      } catch (err) { fail(err); }
+    });
+  }
+
+
+  const LEGACY_KEY='nenkyu-v3';
+  let observedLegacy=[], eventNumber=0;
+  function parseLegacy(raw) {
+    if(raw===null)return {valid:true,data:empty(),identity:'empty'};
+    try{
+      const data=JSON.parse(raw);
+      if(valid(data)){
+        const identity=data.balance===null && data.records.length===0 && Object.keys(data).length===2?
+          'empty':'valid:'+JSON.stringify(data);
+        return {valid:true,data,identity};
+      }
+    }catch{}
+    return {valid:false,data:null,identity:'invalid:'+raw};
+  }
+  const sameLegacy=(a,b)=>a===b||parseLegacy(a).identity===parseLegacy(b).identity;
+  const conflict = row => !!row.legacy?.pending.length;
+  const evidence=(raw)=>({id:newId(),raw,at:new Date().toISOString()});
+  const validEvidence=x=>x && typeof x.id==='string' && (x.raw===null||typeof x.raw==='string') && typeof x.at==='string';
+  const validAudit=a=>a && (a.accepted===null||typeof a.accepted==='string') &&
+    Array.isArray(a.pending)&&a.pending.every(validEvidence) &&
+    Array.isArray(a.archives)&&a.archives.every(r=>r && typeof r.at==='string' && valid(r.newData) &&
+      Array.isArray(r.sources)&&r.sources.every(validEvidence)) && typeof a.invalidStart==='boolean';
+
+  // All authoritative updates, initial imports and conflict observations use
+  // one serialized IndexedDB read/write transaction. Never write LEGACY_KEY.
+  // A failed user mutation can still commit conflict evidence on its own.
+  async function transact(update,reconcile=false) {
+    const db=await connect();
+    try{
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction(STORE,'readwrite',{durability:'strict'});
+        let result, cause, refusal, seen=0;
+        tx.oncomplete=()=>{
+          if(seen)observedLegacy=observedLegacy.filter(x=>x.n>seen);
+          refusal?reject(refusal):resolve(result);
+        };
+        tx.onabort=()=>reject(cause||tx.error||new Error('aborted'));
+        const store=tx.objectStore(STORE), get=store.get(CURRENT);
+        get.onsuccess=()=>{
+          try{
+            let row=get.result, changed=false;
+            if(row!==undefined && (!saved(row)||!validAudit(row.legacy)))
+              throw new Stop('保存した内容を読み取れないため、上書きを中止しました。保存内容は変更していません。');
+            let raw;
+            try{raw=localStorage.getItem(LEGACY_KEY);}
+            catch{
+              if(!row)throw new Stop('旧版の保存先を読み取れません。残日数を引き継げないため、初期化していません。');
+              if(update)throw new Stop('旧版の保存状況を確認できないため、変更を中止しました。バックアップの保存はできます。');
+              result={...row,legacyUnreadable:true};return;
+            }
+            if(!row){
+              const old=parseLegacy(raw), data=old.valid?old.data:empty();
+              row={schema:SCHEMA,changeId:newId(),data,ids:data.records.map(()=>newId()),
+                legacy:{accepted:raw,pending:old.valid?[]:[evidence(raw)],archives:[],invalidStart:!old.valid}};
+              changed=true;
+            }
+            // Capture e.newValue as well as the present value. A late old tab
+            // might overwrite one version with another before this app reads.
+            const queued=observedLegacy.slice();
+            if(queued.length)seen=queued[queued.length-1].n;
+            const pending=row.legacy.pending.slice();
+            for(const value of [...queued.map(entry=>entry.raw),raw]){
+              if(!sameLegacy(value,row.legacy.accepted) && !pending.some(entry=>sameLegacy(entry.raw,value)))
+                pending.push(evidence(value));
+            }
+            if(pending.length!==row.legacy.pending.length){
+              row={...row,changeId:newId(),legacy:{...row.legacy,pending}};changed=true;
+            }
+            if(update){
+              try {
+                if(conflict(row) && !reconcile)
+                  throw new Stop('旧版で変更が見つかりました。双方を保全したため、未確認のまま変更できません。差分を確認してください。');
+                const next=update(row);
+                const {data,ids}=next;
+                if(!valid(data)||!validIds(ids,data))throw new Stop('入力内容を確認してください。変更は保存していません。');
+                let legacy=row.legacy;
+                if(reconcile&&conflict(row)){
+                  legacy={accepted:raw,pending:[],invalidStart:false,archives:[{
+                    at:new Date().toISOString(),newData:row.data,sources:row.legacy.pending
+                  },...row.legacy.archives]};
+                }
+                row={schema:SCHEMA,changeId:newId(),data,ids,legacy};changed=true;
+              }catch(error){
+                if(!(error instanceof Stop))throw error;
+                refusal=error;
+              }
+            }
+            if(changed)store.put(row,CURRENT);
+            result=row;
+          }catch(error){cause=error;tx.abort();}
+        };
+      });
+    }finally{db.close();}
+  }
+
+  addEventListener('storage',event=>{
+    if(event.key===LEGACY_KEY || event.key===null){
+      observedLegacy.push({n:++eventNumber,raw:event.key===null?null:event.newValue});
+      if(!busy)void refresh(true);
+    }
+  });
+
+  // Multiset diff, not guessed causality. Old records have no unique IDs.
+  // Keep all candidate bytes locally; cap only the on-screen excerpt.
+  function onlyRecords(a,b){
+    const signature=r=>JSON.stringify([r.date,r.registered,r.kind,r.amount,r.reason]);
+    const counts=new Map();
+    for(const r of b){const key=signature(r);counts.set(key,(counts.get(key)||0)+1);}
+    return a.filter(r=>{
+      const key=signature(r), count=counts.get(key)||0;
+      if(!count)return true;
+      counts.set(key,count-1);return false;
+    });
+  }
+  function subtitle(tag,text,parent){
+    const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+  }
+  function fileDownload(content,name,type='application/json'){
+    const u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');
+    a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),30000);
+  }
+  function describeSource(item,newData,container){
+    const details=document.createElement('details'),legacy=parseLegacy(item.raw);
+    subtitle('summary',(legacy.valid?summary(legacy.data):'読み取れない旧版データ')+' ｜ '+item.at.slice(0,19).replace('T',' ')+' UTC',details);
+    if(item.raw===null)subtitle('p','旧版の保存キーが削除されている状態です。新版の記録は消していません。',details);
+    else if(!legacy.valid)subtitle('p','形式が異なるため比較できません。元の内容を保存できます。',details);
+    else{
+      subtitle('p','新版：'+summary(newData)+' ／ 旧版：'+summary(legacy.data),details);
+      for(const [label,rows] of [['新版だけに表示される履歴',onlyRecords(newData.records,legacy.data.records)],
+        ['旧版だけに表示される履歴',onlyRecords(legacy.data.records,newData.records)]]){
+        subtitle('p',label+'：'+rows.length+'件',details);
+        if(rows.length){
+          const ul=document.createElement('ul');
+          for(const r of rows.slice(0,8))subtitle('li',r.date+' '+r.kind+' '+fmt(r.amount)+(r.reason?' ／ '+r.reason:''),ul);
+          if(rows.length>8)subtitle('li','ほか'+(rows.length-8)+'件（バックアップで確認できます）',ul);
+          details.append(ul);
+        }
+      }
+    }
+    if(item.raw!==null){
+      const button=subtitle('button','この旧版データを保存',details);
+      button.type='button';button.className='secondary';
+      button.onclick=()=>fileDownload(item.raw,'nenkyu-old-'+item.id.slice(0,8)+(legacy.valid?'.json':'.txt'),legacy.valid?'application/json':'text/plain');
+    }
+    container.append(details);
+  }
+  let legacyUIStamp=null;
+  function renderLegacy(){
+    const panel=$('legacy-panel'), archive=$('legacy-archive');
+    if(!loaded||!snapshot.legacy){panel.hidden=archive.hidden=true;return;}
+    const audit=snapshot.legacy, blocked=conflict(snapshot), unread=!!snapshot.legacyUnreadable;
+    panel.hidden=!blocked&&!unread;
+    archive.hidden=!audit.archives.length;
+    $('legacy-title').textContent=unread?'旧版の保存先を確認できません':audit.invalidStart?'旧版の保存データを読み取れません':'旧版で保存された変更があります';
+    $('legacy-message').textContent=unread?
+      'データを安全に確認できるまで変更を止めています。新版のバックアップは保存できます。':
+      '開いたままの旧版が後から保存した可能性があります。新版と旧版はどちらも残してあります。旧版のタブやホーム画面版を閉じ、両方を確認してください。';
+    $('legacy-keep').hidden=!blocked||audit.invalidStart||unread;
+    $('legacy-keep').disabled=busy;
+    $('legacy-recovery').hidden=!blocked||unread;
+    const stamp=snapshot.changeId+':'+Number(unread);
+    if(stamp===legacyUIStamp)return;
+    legacyUIStamp=stamp;
+    const variants=$('legacy-variants');variants.replaceChildren();
+    audit.pending.forEach(item=>describeSource(item,snapshot.data,variants));
+    const history=$('legacy-backups');history.replaceChildren();
+    for(const entry of audit.archives){
+      const section=document.createElement('div');
+      subtitle('p','確認済み：'+entry.at.slice(0,19).replace('T',' ')+' UTC',section);
+      const button=subtitle('button','確認前の新版データを保存',section);
+      button.type='button';button.className='secondary';
+      button.onclick=()=>fileDownload(JSON.stringify(entry.newData,null,2),'nenkyu-before-review-'+entry.at.slice(0,10)+'.json');
+      entry.sources.forEach(item=>describeSource(item,entry.newData,section));
+      history.append(section);
+    }
+  }
+  $('legacy-keep').onclick=()=>{
+    if(!loaded||busy||!conflict(snapshot)||snapshot.legacy.invalidStart||snapshot.legacyUnreadable)return;
+    const before=snapshot.changeId;
+    if(!confirm('旧版にだけある変更を取り込まず、新版の残数・履歴を使い続けますか？\n旧版の候補は比較用バックアップに残ります。'))return;
+    return change('新版の記録を維持して再開しました',row=>{
+      if(row.changeId!==before || !conflict(row))throw new Stop('確認中に内容が変わりました。最新の差分を確認してください。');
+      return row;
+    },'balance',undefined,true);
+  };
+  async function refresh(reportChange=false) {
+    if (busy) return;
+    const serial = ++refreshId;
+    try {
+      const next = await transact();
+      if (serial !== refreshId || busy) return;
+      const changed = loaded && (next.changeId !== snapshot.changeId || next.legacyUnreadable !== snapshot.legacyUnreadable);
+      const wasLoaded = loaded;
+      snapshot = next;
+      loaded = true;
+      loadFailed = false;
+      if (changed || !wasLoaded) render();
+      if (changed && reportChange) notice('別のタブの変更を反映しました。');
+      else if (!wasLoaded) notice('');
+    } catch (error) {
+      if (serial !== refreshId || busy) return;
+      loaded = false;
+      loadFailed = true;
+      render();
+      notice(error instanceof Stop ? error.message :
+        '保存先を読み取れません。ブラウザで開いているか確認し、再読み込みしてください。',true);
+    }
+  }
+
+  function begin(anchor) {
+    if (busy || !loaded) return false;
+    ++refreshId;
+    busy = true;
+    render();
+    notice('処理中…',false,anchor);
+    return true;
+  }
+
+  async function change(label, update, anchor, afterSave, reconcile=false) {
+    if (!begin(anchor)) return false;
+    try {
+      let committed;
+      try { committed = await transact(update,reconcile); }
+      catch (error) {
+        try { snapshot = await transact(); }
+        catch { loaded = false; loadFailed = true; }
+        const message = error instanceof Stop ? error.message : error?.name === 'QuotaExceededError' ?
+          '保存容量が不足しています。変更は保存していません。' :
+          '保存に失敗しました。変更は保存していません。残数を確認してからやり直せます。';
+        notice(message,true,anchor);
+        return false;
+      }
+      snapshot = committed;
+      notice(label+'。'+'\n'+summary(committed.data),false,anchor);
+      try { channel?.postMessage('saved'); } catch {} // UI hint, not used for saving.
+      if (afterSave) afterSave();
+      return true;
+    } finally {
+      busy=false;
+      render();
+      // Also pick up any newer write whose notification arrived while busy.
+      if (loaded) void refresh(false);
+    }
+  }
+
+  function integer(id) {
+    const el=$(id);
+    return el.value!=='' && el.checkValidity() && Number.isSafeInteger(Number(el.value)) ? Number(el.value) : NaN;
+  }
+  const amount = () => $('kind').value==='custom' ? integer('uh')*60+integer('um') : Number($('kind').value);
+  function render() {
+    const state=snapshot.data;
+    root.dataset.saving=String(busy);
+    updateHistoryDialog();
+    renderLegacy();
+    $('balance').textContent=!loaded?(loadFailed?'確認できません':'確認中'):state.balance===null?'未設定':fmt(state.balance);
+    $('initial').hidden=!loaded || state.balance!==null;
+    $('date').max=today();
+    $('custom').hidden=$('kind').value!=='custom';
+    $('custom').style.display=$('custom').hidden?'none':'flex';
+    const a=amount(), ok=Number.isSafeInteger(a)&&a>0&&a<=DAY;
+    const cannotWrite=!loaded||busy;
+    const blocked=cannotWrite||conflict(snapshot)||snapshot.legacyUnreadable;
+    $('preview').textContent=!ok?'取得時間を確認してください':'今回の取得：'+fmt(a)+
+      (loaded&&state.balance!==null?(state.balance>=a?'\n取得後：'+fmt(state.balance-a):'\n残数が不足しています'):'');
+    $('add').disabled=blocked||!ok||state.balance===null||state.balance<a||!$('date').value||!$('date').checkValidity();
+    $('grant').disabled=blocked||state.balance===null;
+    $('init').disabled=blocked;
+    $('export').disabled=cannotWrite;
+    $('import').disabled=cannotWrite||!!snapshot.legacyUnreadable;
+    $('count').textContent=loaded?state.records.length+'件':'';
+    const list=$('history');
+    list.replaceChildren();
+    if(!loaded){list.textContent='保存した履歴はまだ表示されていません。';return;}
+    if(!state.records.length)list.textContent='まだ履歴はありません';
+    const lines=state.records.map((record,i)=>({record,id:snapshot.ids[i]}));
+    lines.sort((a,b)=>b.record.date.localeCompare(a.record.date)||b.record.registered.localeCompare(a.record.registered));
+    for(const {record:r,id} of lines){
+      const el=document.createElement('article'), title=document.createElement('strong');
+      title.textContent=(r.kind==='月次付与'?'付与日：':'取得日：')+r.date.replace(/-/g,'/');
+      el.append(title,document.createTextNode('\n'+r.kind+'　'+(r.kind==='月次付与'?'+':'−')+fmt(r.amount)+
+        '\n理由：'+(r.reason||'未記入')+'\n登録日：'+r.registered));
+      const actions=document.createElement('div');
+      actions.className='history-buttons';
+      for(const [action,label,css] of [['edit','編集','secondary'],['delete','削除','danger']]){
+        const button=document.createElement('button');
+        button.type='button';button.className=css;button.textContent=label;button.disabled=blocked;
+        button.dataset.entry=id;button.dataset.action=action;
+        button.setAttribute('aria-label',r.date+' '+r.kind+'を'+label);
+        button.onclick=()=>void requestHistory(action,id);
+        actions.append(button);
+      }
+      el.append(actions);list.append(el);
+    }
+  }
+  function initialize(n) {
+    if(!Number.isSafeInteger(n)||n<0){notice('初期残数を確認してください。',true,'init');return;}
+    return change('初期残数を設定しました',row=>{
+      if(row.data.balance!==null)throw new Stop('初期残数はすでに設定されています。最新の残数を確認してください。');
+      return {...row,data:{...row.data,balance:n}};
+    },'balance');
+  }
+  $('date').value=today();
+  $('init').onclick=()=>initialize(integer('d')*DAY+integer('h')*60+integer('m'));
+  $('add').onclick=()=>{
+    if($('add').disabled)return;
+    const n=amount(), date=$('date').value, reason=$('reason').value;
+    const kind=$('kind').value==='custom'?'時間休':$('kind').selectedOptions[0].text.split('（')[0];
+    return change('取得を登録しました',row=>{
+      const state=row.data;
+      if(state.balance===null)throw new Stop('初期残数が設定されていません。最新の残数を確認してください。');
+      if(state.balance<n)throw new Stop('残数が不足しています。取得は登録していません。');
+      const record={date,registered:today(),kind,amount:n,reason:reason.trim()};
+      return {...row,ids:[newId(),...row.ids],data:{...state,balance:state.balance-n,records:[record,...state.records]}};
+    },'add',()=>{if($('reason').value===reason)$('reason').value='';});
+  };
+  $('grant').onclick=()=>{
+    if($('grant').disabled||!confirm('年休を2日付与しますか？'))return;
+    return change('2日を付与しました',row=>{
+      const state=row.data;
+      if(state.balance===null)throw new Stop('初期残数が設定されていません。最新の残数を確認してください。');
+      const date=today(),record={date,registered:date,kind:'月次付与',amount:2*DAY,reason:'定期付与'};
+      return {...row,ids:[newId(),...row.ids],data:{...state,balance:state.balance+record.amount,records:[record,...state.records]}};
+    },'grant');
+  };
+  for(const id of ['kind','uh','um','date'])$(id).addEventListener('input',render);
+
+  $('export').onclick=async()=>{
+    if(!begin('export'))return;
+    try{
+      const current=await transact();
+      snapshot=current;
+      const url=URL.createObjectURL(new Blob([JSON.stringify(current.data,null,2)],{type:'application/json'}));
+      const download=document.createElement('a');
+      download.href=url;
+      download.download='nenkyu-backup-'+today()+'.json';
+      document.body.append(download);
+      download.click();
+      download.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      notice('バックアップを書き出しました。',false,'export');
+    }catch{
+      notice('バックアップを書き出せませんでした。保存内容は変更していません。',true,'export');
+    }finally{
+      busy=false;
+      render();
+      void refresh();
+    }
+  };
+  $('import').onchange=async()=>{
+    const input=$('import'),file=input.files[0];
+    if(!file || busy || !loaded){input.value='';return;}
+    const before=snapshot;
+    try{
+      const data=JSON.parse(await file.text());
+      if(!valid(data))throw new Error('bad backup');
+      if(!loaded||busy||before.changeId!==snapshot.changeId){
+        notice('表示された残数が変わったため、復元を中止しました。履歴を確認してください。',true,'export');return;
+      }
+      const question=conflict(before)?'新版・旧版の候補を保全してから、選んだバックアップで現在の残数と履歴を置き換えますか？':'現在の残数と履歴をバックアップで置き換えますか？';
+      if(!confirm(question+'\n現在：'+summary(before.data)+
+                  '\n復元後：'+summary(data)+'\n必要なら先に現在のバックアップを保存してください。'))return;
+      await change('バックアップを復元しました',row=>{
+        if(row.changeId!==before.changeId)throw new Stop('別のタブなどで変更があったため、復元を中止しました。最新の履歴を確認してください。');
+        return {...row,ids:data.records.map(()=>newId()),data};
+      },'export',undefined,true);
+    }catch{
+      notice('バックアップを読み込めませんでした。保存内容は変更していません。',true,'export');
+    }finally{input.value='';}
+  };
+
+  // Each displayed row has one persistent ID, even if two legacy-imported
+  // records have identical values. A restore always assigns fresh IDs.
+  const dialog=$('history-dialog'), form=$('history-form');
+  let decision=null, openingHistory=false, savingHistory=false, historyError='';
+  const typeOf=r=>r.kind==='月次付与'?'付与':'取得';
+  function projected() {
+    if(!decision) return {impact:'',message:'',ok:false};
+    if(!loaded || conflict(snapshot) || snapshot.legacyUnreadable || snapshot.changeId!==decision.snapshot.changeId) {
+      return {impact:'',message:'別のタブなどで内容が変わりました。キャンセルしてから、最新の履歴でやり直してください。',ok:false};
+    }
+    const before=decision.snapshot.data.balance, record=decision.record;
+    let edited, after=before, adjustment=0;
+    if (decision.mode==='delete') adjustment=(typeOf(record)==='付与'?-1:1)*record.amount;
+    else {
+      const date=$('history-date'), input=$('history-reason').value;
+      const reason=input===decision.originalReasonInput?record.reason:input.trim();
+      if(!date.value || !date.checkValidity())return {impact:'',message:'日付を確認してください。',ok:false};
+      let kind=record.kind, amount=record.amount;
+      if(typeOf(record)==='取得'){
+        const choice=$('history-kind').value;
+        if(choice==='custom'){kind='時間休';amount=integer('history-hour')*60+integer('history-minute');}
+        else if(choice==='day'){kind='1日休';amount=465;}
+        else if(choice==='am'){kind='午前休';amount=225;}
+        else if(choice==='pm'){kind='午後休';amount=240;}
+        if(choice!=='keep' && (!Number.isSafeInteger(amount)||amount<=0||amount>DAY)){
+          return {impact:'',message:'取得時間は1分から7時間45分まで入力できます。',ok:false};
+        }
+        adjustment=record.amount-amount;
+      }
+      edited={...record,date:date.value,kind,amount,reason};
+      if(edited.date===record.date && edited.kind===record.kind && edited.amount===record.amount && edited.reason===record.reason){
+        return {impact:'残日数は変わりません。',message:'',ok:false};
+      }
+    }
+    if(before===null && adjustment!==0)return {impact:'',message:'残日数が未設定のため、残数が変わる変更はできません。',ok:false};
+    if(before!==null)after=before+adjustment;
+    if(after!==null && (!Number.isSafeInteger(after)||after<0)){
+      return {impact:'現在の残日数：'+fmt(before),message:after<0?
+        '残日数がマイナスになるため、この変更はできません。履歴と残日数は変更していません。':
+        '残日数が保存できる範囲を超えるため変更できません。',ok:false};
+    }
+    const impact=before===null?'残日数は未設定のままです。':
+      '残日数：'+fmt(before)+' → '+fmt(after)+'\n'+
+      (adjustment===0?'残日数は変わりません。':adjustment>0?'残日数に '+fmt(adjustment)+' を戻します。':'残日数から '+fmt(-adjustment)+' を差し引きます。');
+    return {impact,message:'',ok:true,after,edited};
+  }
+  function updateHistoryDialog() {
+    if(!decision)return;
+    const custom=typeOf(decision.record)==='取得' && $('history-kind').value==='custom';
+    $('history-minutes').hidden=!custom;
+    const p=projected();
+    $('history-impact').textContent=p.impact;
+    $('history-warning').textContent=savingHistory?'処理中…':p.message||historyError;
+    $('history-submit').disabled=savingHistory||!p.ok;
+    $('history-cancel').disabled=savingHistory;
+    $('history-fields').disabled=savingHistory;
+  }
+  async function requestHistory(mode,id) {
+    if(!loaded || busy || conflict(snapshot) || snapshot.legacyUnreadable || openingHistory || decision || dialog.open)return;
+    openingHistory=true;
+    try{
+      const observed=await transact();
+      if(busy)return;
+      // If another refresh could have fetched a newer snapshot while this
+      // read was in flight, an actual later write is still rejected below.
+      ++refreshId;
+      snapshot=observed;
+      render();
+      const index=observed.ids.indexOf(id);
+      if(index<0){
+        notice('対象の履歴が見つかりません。最新の履歴を表示しました。',true,'history-title');
+        return;
+      }
+      const r=observed.data.records[index], deleting=mode==='delete', grant=typeOf(r)==='付与';
+      historyError='';
+      decision={mode,id,record:r,snapshot:observed,index};
+      $('history-dialog-title').textContent=deleting?'本当に削除しても大丈夫ですか？':'履歴を編集';
+      $('history-target').textContent=r.date.replace(/-/g,'/')+'　'+r.kind+'（'+fmt(r.amount)+'）\n理由：'+(r.reason||'未記入');
+      $('history-fields').hidden=deleting;
+      $('history-time').hidden=grant;
+      $('history-grant-rule').hidden=!grant;
+      $('history-date').max=today();
+      $('history-date').value=r.date;
+      $('history-kind').options[0].textContent='現在の取得時間を維持（'+fmt(r.amount)+'）';
+      $('history-kind').value='keep';
+      $('history-hour').value=String(Math.min(7,Math.floor(r.amount/60)));
+      $('history-minute').value=String(r.amount%60);
+      $('history-reason').value=r.reason;
+      decision.originalReasonInput=$('history-reason').value;
+      $('history-submit').textContent=deleting?'削除する':'保存する';
+      $('history-submit').classList.toggle('danger',deleting);
+      if(typeof dialog.showModal!=='function'){
+        decision=null;
+        notice('履歴の編集・削除には、最新版のブラウザで開いてください。',true,'history-title');
+        return;
+      }
+      updateHistoryDialog();
+      dialog.showModal();
+      (deleting?$('history-cancel'):$('history-date')).focus();
+    }catch{
+      decision=null;
+      notice('最新の履歴を確認できませんでした。履歴と残日数は変更していません。',true,'history-title');
+    }finally{openingHistory=false;}
+  }
+  form.addEventListener('input',()=>{historyError='';updateHistoryDialog();});
+  $('history-cancel').onclick=()=>{if(!savingHistory)dialog.close();};
+  dialog.addEventListener('cancel',event=>{if(savingHistory)event.preventDefault();});
+  dialog.addEventListener('close',()=>{
+    const closed=decision;
+    decision=null;
+    historyError='';
+    const first=closed&&Array.from($('history').querySelectorAll('button')).find(b=>b.dataset.entry===closed.id&&b.dataset.action===closed.mode);
+    (first||$('history-title')).focus({preventScroll:true});
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!decision || savingHistory || busy)return;
+    const chosen=decision, p=projected(), deleting=chosen.mode==='delete';
+    if(!p.ok){updateHistoryDialog();return;}
+    savingHistory=true;updateHistoryDialog();
+    try{
+      const ok=await change(deleting?'履歴を削除しました':'履歴を更新しました',row=>{
+        const index=row.ids.indexOf(chosen.id);
+        if(row.changeId!==chosen.snapshot.changeId || index===-1)
+          throw new Stop('別のタブなどで内容が変わったため、変更しませんでした。最新の履歴を確認してください。');
+        const records=[...row.data.records],ids=[...row.ids];
+        if(deleting){records.splice(index,1);ids.splice(index,1);}
+        else records[index]=p.edited;
+        return {...row,ids,data:{...row.data,balance:p.after,records}};
+      },'history-title');
+      if(ok)dialog.close();
+      else historyError=$('status').textContent;
+    }finally{
+      savingHistory=false;
+      if(dialog.open)updateHistoryDialog();
+    }
+  });
+
+  try{
+    channel=new BroadcastChannel(DB+':notice');
+    channel.onmessage=event=>{if(event.data==='saved')void refresh(true);};
+  }catch{}
+  addEventListener('pageshow',()=>void refresh());
+  addEventListener('focus',()=>void refresh(true));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh(true);});
+  // Some browser builds do not relay BroadcastChannel messages for file URLs.
+  // A read-only check when visible keeps both views current without relying on notifications.
+  setInterval(()=>{if(!document.hidden)void refresh(true);},2700);
+  render();
+  void refresh();
+})();
+
+if('serviceWorker' in navigator && isSecureContext && location.protocol!=='file:'){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+  .then(reg=>reg.update().catch(()=>{})).catch(error=>console.warn('オフライン用の更新を確認できませんでした。',error)));
+}
+</script>
+<script>
 // 公開審査後に実際のIDを設定。未設定時は外部広告通信なし。
 const AD_CLIENT='', AD_SLOT='';
 if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==='https:'){
@@ -7,4 +708,5 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
  const ad=document.createElement('ins');ad.className='adsbygoogle';ad.style.cssText='display:block;width:100%;height:60px';ad.dataset.adClient=AD_CLIENT;ad.dataset.adSlot=AD_SLOT;area.append(ad);
  const script=document.createElement('script');script.async=true;script.crossOrigin='anonymous';script.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+AD_CLIENT;script.onload=()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){console.warn('広告を表示できません')}};document.head.append(script);
 }
-</script></html>
+</script>
+</html>
