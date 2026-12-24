@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 const app = await readFile(new URL('../index.html',import.meta.url),'utf8');
 const privacy = await readFile(new URL('../privacy.html',import.meta.url),'utf8');
 const sw = await readFile(new URL('../sw.js',import.meta.url),'utf8');
-const script = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const script = [...app.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes('Separate, optional usage counter'))[1];
 const endpoint = 'https://hitotema-launch-counts.curiouscob128.chatgpt.site/api/launch';
 const origin = 'https://suiren1919.github.io';
 const pref = 'nenkyu-usage-metrics-consent-v1';
-const release = 'history-r2-analytics';
+const release = 'history-r3-install';
 for(const [,js] of app.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(js);
 assert.equal(app.includes('content="'+release+'"'),true);
 assert.equal(privacy.includes('content="'+release+'"'),true);
@@ -59,7 +59,7 @@ function makeSWFixture(opts={}){
  let skipped=false,claimed=false;
  const newResponse=(body,ok=true)=>({ok,clone(){return newResponse(body,ok)},async text(){return body}});
  const cache={put:(key,response)=>{writes.push(key);store.set(key,response);},match:key=>store.get(key)};
- const caches={async open(){return cache;},async keys(){return ['nenkyu-v7','nenkyu-v7-history-r1','nenkyu-v7-history-r2-analytics','other-app'];},async delete(name){removed.push(name)}};
+ const caches={async open(){return cache;},async keys(){return ['nenkyu-v7','nenkyu-v7-history-r1','nenkyu-v7-history-r2-analytics','nenkyu-v7-history-r3-install','other-app'];},async delete(name){removed.push(name)}};
  const self={registration:{scope:prefix},addEventListener(name,handler){events[name]=handler},async skipWaiting(){skipped=true},clients:{async claim(){claimed=true}}};
  const fetch=async url=>{const str=typeof url==='string'?url:url.url;if(str.endsWith('index.html'))return newResponse(mixedIndex?'old':app);if(str.endsWith('privacy.html'))return newResponse(mixedPrivacy?'old':privacy);return newResponse('asset');};
  new Function('self','caches','fetch','URL','Response',sw)(self,caches,fetch,URL,Response);
@@ -69,5 +69,5 @@ function makeSWFixture(opts={}){
 }
 let w=makeSWFixture({mixedPrivacy:true});await assert.rejects(w.run('install'),/Release unavailable/);assert.equal(w.writes.length,0);assert.equal(w.skipped(),false);console.log('PASS mismatched privacy blocks new cache');++passed;
 w=makeSWFixture({mixedIndex:true});await assert.rejects(w.run('install'),/Release unavailable/);assert.equal(w.writes.length,0);console.log('PASS mismatched index blocks new cache');++passed;
-w=makeSWFixture();await w.run('install');assert.equal(w.writes.length,5);assert.equal(w.skipped(),true);await w.run('activate');assert.deepEqual(w.removed,['nenkyu-v7','nenkyu-v7-history-r1']);assert.equal(w.claimed(),true);assert.equal(w.intercept({url:endpoint,method:'POST'}),undefined);assert.equal(w.intercept({url:endpoint,method:'GET'}),undefined);assert.match(await (await w.intercept({url:origin+'/nenkyu/',method:'GET',mode:'navigate'})).text(),/history-r2-analytics/);console.log('PASS complete cache + cleanup + analytics bypass');++passed;
+w=makeSWFixture();await w.run('install');assert.equal(w.writes.length,5);assert.equal(w.skipped(),true);await w.run('activate');assert.deepEqual(w.removed,['nenkyu-v7','nenkyu-v7-history-r1','nenkyu-v7-history-r2-analytics']);assert.equal(w.claimed(),true);assert.equal(w.intercept({url:endpoint,method:'POST'}),undefined);assert.equal(w.intercept({url:endpoint,method:'GET'}),undefined);assert.match(await (await w.intercept({url:origin+'/nenkyu/',method:'GET',mode:'navigate'})).text(),/history-r3-install/);console.log('PASS complete cache + cleanup + analytics bypass');++passed;
 console.log(passed+' cases passed');

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r2-analytics"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r3-install"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
 /* Ver.7 private review: keep existing form order and control names. */
 :root{color-scheme:light}
 body{line-height:1.55;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",system-ui,sans-serif}
@@ -73,6 +73,7 @@ ol{font-size:14px;padding-left:1.5em;margin:6px 0 0}li{margin:5px 0}
 <section><h2 id="history-title" tabindex="-1">取得・付与履歴 <small id="count" class="muted"></small></h2><p class="muted">各履歴を1件ずつ編集・削除できます。</p><div id="history"></div></section>
 <section><h2>データのバックアップ</h2><p class="muted">保存先は端末・ブラウザごとです。ホーム画面版とSafariで記録が別になる場合もあります。</p><button id="export" disabled class="secondary">バックアップを保存</button><label>バックアップから復元<input id="import" disabled type="file" accept=".json,application/json"></label><p class="muted">端末・ブラウザごとの保存です。閲覧データの削除やファイルの移動などで消える場合があります。定期的にバックアップしてください。</p></section><p class="muted">非公式の個人用管理ツールです。防衛省・自衛隊の公式アプリではありません。付与・取得条件は所属先の規則を確認してください。</p>
 
+<section id="pwa-install-guide" aria-labelledby="pwa-install-title"><h2 id="pwa-install-title">アプリとしてインストール</h2><button type="button" id="pwa-install-button" hidden>Chromeにインストール</button><p id="pwa-install-status" role="status" aria-live="polite" class="muted"></p><details id="pwa-install-details"><summary>PC・Android・iPhoneでの追加方法</summary><ol><li>PC版Chrome：アドレスバー右側のインストールアイコン（表示された場合）、またはChromeのメニューからこのページをアプリとしてインストールします。</li><li>Android版Chrome：右上のメニュー（⋮）から「アプリをインストール」または「ホーム画面に追加」を選びます。</li><li>iPhone：Safariで開き、共有メニューから「ホーム画面に追加」を選びます。</li></ol><p class="muted">ストアからのダウンロードは不要です。ブラウザや追加方法で保存先が別になる場合があります。大切な年休履歴は、先に「データのバックアップ」で保存してください。</p></details></section>
 <section aria-labelledby="usage-metrics-title"><h2 id="usage-metrics-title">匿名の利用状況集計（任意）</h2>
 <label for="usage-metrics-consent" style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="usage-metrics-consent" style="width:20px;height:20px;flex:0 0 20px;margin:2px 0 0" disabled><span>ホーム画面からの起動回数の集計に協力する</span></label>
 <p class="muted">初期設定では送信しません。許可した場合のみ、ホーム画面版の起動1回につき年休アプリの起動であることを1回送信します。年休残数・取得日・理由・端末IDは送信しません。設定はいつでも解除できます。</p>
@@ -780,6 +781,52 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
  addEventListener('storage',event=>{if(event.key===pref||event.key===null)update();});
  // Count document starts only (not every focus, visibility or storage event).
  update();void count();
+})();
+</script>
+
+<script>
+/* Install guidance only. Does not read or write any leave or analytics data. */
+(() => {
+ 'use strict';
+ const section=document.getElementById('pwa-install-guide');
+ const button=document.getElementById('pwa-install-button');
+ const status=document.getElementById('pwa-install-status');
+ if(!section||!button||!status)return;
+ const installedDisplay=()=>navigator.standalone===true||
+   (typeof matchMedia==='function'&&['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(mode=>matchMedia('(display-mode: '+mode+')').matches));
+ let promptEvent=null,installed=false,busy=false;
+ const render=()=>{
+   const openedAsApp=installedDisplay();
+   section.hidden=openedAsApp;
+   button.hidden=openedAsApp||installed||!promptEvent;
+   button.disabled=busy;
+ };
+ addEventListener('beforeinstallprompt',event=>{
+   if(installedDisplay()||installed)return;
+   event.preventDefault();
+   promptEvent=event;status.textContent='このブラウザからアプリとして追加できます。';render();
+ });
+ addEventListener('appinstalled',()=>{
+   installed=true;promptEvent=null;
+   status.textContent='インストールされました。デスクトップやホーム画面から開けます。';render();
+ });
+ button.addEventListener('click',async()=>{
+   if(!promptEvent||busy||installed)return;
+   const captured=promptEvent;promptEvent=null;busy=true;render();
+   try{
+     await captured.prompt();
+     const choice=await captured.userChoice;
+     if(choice&&choice.outcome==='accepted'){
+       installed=true;status.textContent='インストール操作を受け付けました。';
+     }else if(!installed){
+       status.textContent='追加しない場合も、そのままブラウザから利用できます。';
+     }
+   }catch{
+     if(!installed)status.textContent='ブラウザのメニューから追加してください。';
+   }finally{busy=false;render();}
+ });
+ addEventListener('pageshow',render);
+ render();
 })();
 </script>
 </html>

@@ -1,6 +1,6 @@
 'use strict';
-const CACHE='nenkyu-v7-history-r2-analytics';
-const RELEASE='history-r2-analytics';
+const CACHE='nenkyu-v7-history-r3-install';
+const RELEASE='history-r3-install';
 const MARKER='<meta name="nenkyu-release" content="'+RELEASE+'">';
 const PATHS=['index.html','privacy.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const RELEASES=new Set(['nenkyu-v7']);
