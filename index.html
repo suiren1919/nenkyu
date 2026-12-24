@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r1"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r2-analytics"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
 /* Ver.7 private review: keep existing form order and control names. */
 :root{color-scheme:light}
 body{line-height:1.55;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",system-ui,sans-serif}
@@ -72,6 +72,11 @@ ol{font-size:14px;padding-left:1.5em;margin:6px 0 0}li{margin:5px 0}
 <section><h2>月次付与</h2><p class="muted">確定のたびに2日を追加。自動付与はありません。</p><button id="grant" disabled>＋2日を付与（手動）</button></section>
 <section><h2 id="history-title" tabindex="-1">取得・付与履歴 <small id="count" class="muted"></small></h2><p class="muted">各履歴を1件ずつ編集・削除できます。</p><div id="history"></div></section>
 <section><h2>データのバックアップ</h2><p class="muted">保存先は端末・ブラウザごとです。ホーム画面版とSafariで記録が別になる場合もあります。</p><button id="export" disabled class="secondary">バックアップを保存</button><label>バックアップから復元<input id="import" disabled type="file" accept=".json,application/json"></label><p class="muted">端末・ブラウザごとの保存です。閲覧データの削除やファイルの移動などで消える場合があります。定期的にバックアップしてください。</p></section><p class="muted">非公式の個人用管理ツールです。防衛省・自衛隊の公式アプリではありません。付与・取得条件は所属先の規則を確認してください。</p>
+
+<section aria-labelledby="usage-metrics-title"><h2 id="usage-metrics-title">匿名の利用状況集計（任意）</h2>
+<label for="usage-metrics-consent" style="display:flex;align-items:flex-start;gap:10px"><input type="checkbox" id="usage-metrics-consent" style="width:20px;height:20px;flex:0 0 20px;margin:2px 0 0" disabled><span>ホーム画面からの起動回数の集計に協力する</span></label>
+<p class="muted">初期設定では送信しません。許可した場合のみ、ホーム画面版の起動1回につき年休アプリの起動であることを1回送信します。年休残数・取得日・理由・端末IDは送信しません。設定はいつでも解除できます。</p>
+<p id="usage-metrics-status" role="status" aria-live="polite" class="muted"></p><p><a href="privacy.html#usage-metrics">集計について詳しく見る</a></p></section>
 <footer><p>広告</p><div id="ad-area" style="min-height:60px"><p class="muted">広告配信準備中</p></div><p><a href="privacy.html">プライバシーポリシー</a></p></footer></main>
 <dialog id="history-dialog" aria-labelledby="history-dialog-title" aria-describedby="history-target">
   <form id="history-form" novalidate>
@@ -708,5 +713,73 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
  const ad=document.createElement('ins');ad.className='adsbygoogle';ad.style.cssText='display:block;width:100%;height:60px';ad.dataset.adClient=AD_CLIENT;ad.dataset.adSlot=AD_SLOT;area.append(ad);
  const script=document.createElement('script');script.async=true;script.crossOrigin='anonymous';script.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+AD_CLIENT;script.onload=()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){console.warn('広告を表示できません')}};document.head.append(script);
 }
+</script>
+
+<script>
+/* Separate, optional usage counter. Never reads the leave data or its IDs. */
+(() => {
+ 'use strict';
+ const endpoint='https://hitotema-launch-counts.curiouscob128.chatgpt.site/api/launch';
+ const pref='nenkyu-usage-metrics-consent-v1';
+ const checkbox=document.getElementById('usage-metrics-consent');
+ const status=document.getElementById('usage-metrics-status');
+ if(!checkbox||!status)return;
+ let sent=false,sending=false,attempted=false;
+ const standalone=()=>navigator.standalone===true ||
+   (typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches);
+ // Only the actual public app origin/path can send. Local, preview and alternate test sites cannot.
+ const publicApp=()=>location.protocol==='https:'&&location.origin==='https://suiren1919.github.io'&&
+   ['/nenkyu/','/nenkyu/index.html'].includes(location.pathname)&&!endpoint.includes('pending.invalid');
+ const blocked=()=>navigator.globalPrivacyControl===true;
+ const optedIn=()=>{try{return localStorage.getItem(pref)==='yes';}catch{return false;}};
+ const update=()=>{
+   checkbox.checked=optedIn()&&!blocked()&&publicApp();
+   checkbox.disabled=!publicApp()||blocked();
+   if(blocked())status.textContent='ブラウザのプライバシー設定により集計は無効です。';
+   else if(!publicApp())status.textContent='検証用のため、利用状況は送信しません。';
+   else if(!optedIn())status.textContent='集計に協力しない設定です。';
+   else if(!standalone())status.textContent='ホーム画面版を開いたときだけ集計します。';
+   else if(sent)status.textContent='今回の起動は集計に送信しました。';
+   else if(sending)status.textContent='今回の起動を送信しています。';
+   else if(attempted)status.textContent='今回の起動は集計を確認できませんでした。';
+   else status.textContent='集計に協力する設定です。';
+ };
+ async function count(){
+   if(attempted||!publicApp()||blocked()||!optedIn()||!standalone())return;
+   attempted=true;sending=true;update();
+   try {
+     const response=await fetch(endpoint,{
+       method:'POST',
+       mode:'cors',
+       credentials:'omit',
+       cache:'no-store',
+       redirect:'error',
+       referrerPolicy:'no-referrer',
+       keepalive:true,
+       headers:{'Content-Type':'application/json'},
+       body:'{"app":"nenkyu","kind":"standalone"}'
+     });
+     sent=response.ok;
+   }catch{}
+   finally{
+     sending=false;update();
+     if(!sent&&optedIn()&&!blocked()&&publicApp()&&standalone())
+       status.textContent='今回は集計を確認できませんでした。再送しません。記録機能には影響ありません。';
+   }
+ }
+ checkbox.addEventListener('change',()=>{
+   if(!publicApp()||blocked()){update();return;}
+   try {
+     if(checkbox.checked)localStorage.setItem(pref,'yes');
+     else localStorage.removeItem(pref);
+   }catch{
+     update();status.textContent='設定を保存できなかったため、集計しません。';return;
+   }
+   update();void count();
+ });
+ addEventListener('storage',event=>{if(event.key===pref||event.key===null)update();});
+ // Count document starts only (not every focus, visibility or storage event).
+ update();void count();
+})();
 </script>
 </html>
