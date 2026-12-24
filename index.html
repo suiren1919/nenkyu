@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r3-install"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#176746"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>自衛官 年休管理 Ver.7</title><meta name="nenkyu-release" content="history-r4-choice"><style> *{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f1f5f3;color:#19332a;margin:0}main{max-width:580px;margin:auto;padding:18px}section{background:white;border-radius:16px;padding:18px;margin:14px 0;border:1px solid #dce5df}h1{font-size:24px}h2{font-size:17px;margin-top:0}label{display:block;margin:10px 0 5px}input,select,textarea,button{font:inherit;border:1px solid #b9c9c0;border-radius:8px;padding:11px;width:100%;background:white;color:inherit}button{background:#176746;color:white;border:0;margin-top:12px;cursor:pointer}button:disabled{opacity:.45} .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}#balance{font-size:30px;font-weight:bold;color:#176746}.muted{font-size:13px;color:#52675c}article{border-top:1px solid #ddd;padding:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}#status{color:#a33}textarea{resize:vertical}footer{border-top:1px solid #dce5df;margin-top:20px;padding:14px 0;text-align:center;font-size:13px;color:#52675c}footer a{color:#176746;display:inline-block;padding:8px 10px}footer p{margin:6px 0;line-height:1.5}
 /* Ver.7 private review: keep existing form order and control names. */
 :root{color-scheme:light}
 body{line-height:1.55;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",system-ui,sans-serif}
@@ -57,6 +57,7 @@ ol{font-size:14px;padding-left:1.5em;margin:6px 0 0}li{margin:5px 0}
 </style>
 <main><h1>自衛官 年休管理 <small class="badge">Ver.7</small></h1><p class="muted">取得・付与履歴を1件ずつ編集・確認して削除できます。</p><noscript>JavaScript が動くブラウザでファイルを開いてください。</noscript><p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
 <section><div class="muted">現在の年休残数</div><div id="balance"></div></section>
+<section id="usage-metrics-prompt" hidden aria-labelledby="usage-choice-title"><h2 id="usage-choice-title">匿名の起動回数集計に協力しますか？</h2><p>ホーム画面版の起動回数だけを集計します。年休残数・履歴・理由・個人IDは送信しません。協力しなくてもすべての機能を使えます。設定はいつでも変更できます。</p><div class="row"><button id="usage-choice-yes" type="button">協力する</button><button id="usage-choice-no" type="button" class="secondary">今はしない</button></div><p id="usage-choice-error" class="muted" role="status" aria-live="polite"></p><a href="privacy.html#usage-metrics" class="muted">集計について</a></section>
 <section id="legacy-panel" class="legacy-panel" hidden>
 <h2 id="legacy-title">旧版で保存された変更があります</h2>
 <p id="legacy-feedback" aria-live="polite"></p>
@@ -716,29 +717,37 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
 }
 </script>
 
+
 <script>
 /* Separate, optional usage counter. Never reads the leave data or its IDs. */
 (() => {
  'use strict';
  const endpoint='https://hitotema-launch-counts.curiouscob128.chatgpt.site/api/launch';
  const pref='nenkyu-usage-metrics-consent-v1';
+ const promptSeen='nenkyu-usage-metrics-prompt-seen-v1';
  const checkbox=document.getElementById('usage-metrics-consent');
  const status=document.getElementById('usage-metrics-status');
- if(!checkbox||!status)return;
- let sent=false,sending=false,attempted=false;
+ const panel=document.getElementById('usage-metrics-prompt');
+ const yesButton=document.getElementById('usage-choice-yes');
+ const noButton=document.getElementById('usage-choice-no');
+ const error=document.getElementById('usage-choice-error');
+ if(!checkbox||!status||!panel||!yesButton||!noButton||!error)return;
+ let sent=false,sending=false,attempted=false,promptThisDoc=false;
  const standalone=()=>navigator.standalone===true ||
    (typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches);
- // Only the actual public app origin/path can send. Local, preview and alternate test sites cannot.
  const publicApp=()=>location.protocol==='https:'&&location.origin==='https://suiren1919.github.io'&&
    ['/nenkyu/','/nenkyu/index.html'].includes(location.pathname)&&!endpoint.includes('pending.invalid');
  const blocked=()=>navigator.globalPrivacyControl===true;
- const optedIn=()=>{try{return localStorage.getItem(pref)==='yes';}catch{return false;}};
+ const choice=()=>{try{const value=localStorage.getItem(pref);return value==='yes'||value==='no'?value:null;}catch{return null;}};
+ const optedIn=()=>choice()==='yes';
  const update=()=>{
-   checkbox.checked=optedIn()&&!blocked()&&publicApp();
+   const selected=choice();
+   checkbox.checked=selected==='yes'&&!blocked()&&publicApp();
    checkbox.disabled=!publicApp()||blocked();
+   panel.hidden=!promptThisDoc||selected!==null||!publicApp()||blocked();
    if(blocked())status.textContent='ブラウザのプライバシー設定により集計は無効です。';
    else if(!publicApp())status.textContent='検証用のため、利用状況は送信しません。';
-   else if(!optedIn())status.textContent='集計に協力しない設定です。';
+   else if(selected!=='yes')status.textContent=selected==='no'?'集計に協力しない設定です。':'未選択のため、集計は送信しません。';
    else if(!standalone())status.textContent='ホーム画面版を開いたときだけ集計します。';
    else if(sent)status.textContent='今回の起動は集計に送信しました。';
    else if(sending)status.textContent='今回の起動を送信しています。';
@@ -749,15 +758,11 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
    if(attempted||!publicApp()||blocked()||!optedIn()||!standalone())return;
    attempted=true;sending=true;update();
    try {
+     // Reread current permission immediately before sending, even after another tab changed it.
+     if(blocked()||!optedIn())return;
      const response=await fetch(endpoint,{
-       method:'POST',
-       mode:'cors',
-       credentials:'omit',
-       cache:'no-store',
-       redirect:'error',
-       referrerPolicy:'no-referrer',
-       keepalive:true,
-       headers:{'Content-Type':'application/json'},
+       method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',
+       referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},
        body:'{"app":"nenkyu","kind":"standalone"}'
      });
      sent=response.ok;
@@ -768,17 +773,27 @@ if(/^ca-pub-\d{16}$/.test(AD_CLIENT)&&/^\d+$/.test(AD_SLOT)&&location.protocol==
        status.textContent='今回は集計を確認できませんでした。再送しません。記録機能には影響ありません。';
    }
  }
- checkbox.addEventListener('change',()=>{
+ function choose(value){
    if(!publicApp()||blocked()){update();return;}
-   try {
-     if(checkbox.checked)localStorage.setItem(pref,'yes');
-     else localStorage.removeItem(pref);
-   }catch{
-     update();status.textContent='設定を保存できなかったため、集計しません。';return;
+   try{localStorage.setItem(pref,value)}
+   catch{
+     // Revocation should work even when quota prevents a new value being stored.
+     let revoked=false;
+     if(value==='no'){try{localStorage.removeItem(pref);revoked=localStorage.getItem(pref)===null;}catch{}}
+     if(!revoked){update();const msg='設定を保存できませんでした。現在の設定を確認してください。';status.textContent=msg;error.textContent=msg;return;}
    }
-   update();void count();
- });
+   promptThisDoc=false;error.textContent='';update();void count();
+ }
+ checkbox.addEventListener('change',()=>choose(checkbox.checked?'yes':'no'));
+ yesButton.addEventListener('click',()=>choose('yes'));
+ noButton.addEventListener('click',()=>choose('no'));
  addEventListener('storage',event=>{if(event.key===pref||event.key===null)update();});
+ // One non-blocking introduction per browser profile. An ignored prompt never opts in.
+ try{
+   if(publicApp()&&!blocked()&&choice()===null&&localStorage.getItem(promptSeen)!=='yes'){
+     localStorage.setItem(promptSeen,'yes');promptThisDoc=true;
+   }
+ }catch{}
  // Count document starts only (not every focus, visibility or storage event).
  update();void count();
 })();
