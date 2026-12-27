@@ -1,8 +1,8 @@
 'use strict';
-const CACHE='nenkyu-v7-history-r4-choice';
-const RELEASE='history-r4-choice';
+const CACHE='nenkyu-v7-history-r4-guide';
+const RELEASE='history-r4-guide';
 const MARKER='<meta name="nenkyu-release" content="'+RELEASE+'">';
-const PATHS=['index.html','privacy.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+const PATHS=['index.html','privacy.html','guide.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const RELEASES=new Set(['nenkyu-v7']);
 const scope=new URL(self.registration.scope);
 const absolute=path=>new URL(path,scope).href;
@@ -15,7 +15,7 @@ self.addEventListener('install',event=>{
   // Pages may briefly serve a mixture of revisions while rolling out.
   const responses=await Promise.all(PATHS.map(async path=>{
    const url=absolute(path),response=await fetch(url,{cache:'reload'});
-   if(!response.ok || (path==='index.html'||path==='privacy.html')&&!await matchingApp(response))throw new Error('Release unavailable');
+   if(!response.ok || (path==='index.html'||path==='privacy.html'||path==='guide.html')&&!await matchingApp(response))throw new Error('Release unavailable');
    return [url,response];
   }));
   const cache=await caches.open(CACHE);
@@ -48,7 +48,7 @@ self.addEventListener('fetch',event=>{
   }
   try{
    const response=await fetch(req);
-   if(response.ok&&(relative!=='privacy.html'||await matchingApp(response)))return response;
+   if(response.ok&&((relative!=='privacy.html'&&relative!=='guide.html')||await matchingApp(response)))return response;
   }catch{}
   return (await cache.match(absolute(relative)))||Response.error();
  })());
